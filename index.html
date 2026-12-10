@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English Practice</title>
+<meta name="claude:search" content="A phone-friendly vocabulary practice app for an English speaking course. Pick a lesson or all words, then practice with flashcards, definition quizzes, fill-in sentences, matching, listen-and-type and pronunciation. Hebrew interface with English words, definitions, synonyms and audio.">
+<meta name="theme-color" content="#1d2340">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, encouraging study buddy. IDEA: a pocket notebook of index cards from class.
+   PICTURE: the practice card itself, big and central. COLOUR/TYPE: course yellow, deep ink, coral accent; Rubik.
+   LAYOUT: one narrow phone column, sticky top bar, large tap targets. */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#14172a);--card:light-dark(#ffffff,#1f2340);--ink:light-dark(#1d2340,#f3f0e6);--mute:light-dark(#6b6f86,#a6a9c0);--yel:#ffd27a;--yel2:light-dark(#fff1cc,#3a3420);--acc:#e85d4a;--ok:#2f9e6e;--line:light-dark(#ece4d2,#2e3354)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.en{direction:ltr;unicode-bidi:isolate;text-align:left}
+.wrap{max-width:620px;margin:0 auto;padding:0 16px 60px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 16px}
+.top .in{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.top h1{font-size:18px;margin:0;flex:1;font-weight:700}
+.top .back{background:var(--yel);color:#1d2340;border-radius:12px;padding:0 14px;font-weight:500}
+.hero{background:var(--yel);color:#1d2340;margin:0 -16px 18px;padding:22px 20px 20px}
+.hero h2{font-size:32px;line-height:1.05;margin:0 0 6px}
+.hero p{margin:0;opacity:.8}
+.stats{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pill{background:#fff;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:500}
+.tile{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.tile b{font-size:18px;display:block}
+.tile small{color:var(--mute)}
+.bar{height:8px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:9px}
+.sec{font-size:15px;color:var(--mute);margin:22px 0 8px;font-weight:500}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mode{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:start}
+.mode b{display:block;font-size:16px}.mode small{color:var(--mute);font-size:13px}
+.mode .ic{font-size:22px;color:var(--acc);font-weight:700;display:block;margin-bottom:4px}
+.search{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.wl{list-style:none;margin:10px 0 0;padding:0}
+.wl li button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);text-align:start}
+.wl .w{flex:1;font-weight:500}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--line)}
+.dot.k{background:var(--ok)}.dot.u{background:var(--acc)}.dot.l{background:var(--yel)}
+.tag{font-size:12px;border-radius:8px;padding:1px 7px;background:var(--yel2)}
+</style>
+<header class="top"><div class="in"><button class="back" id="back" hidden>חזרה</button><h1 id="ttl">English Practice</h1></div></header>
+<main class="wrap" id="app"><p style="padding:30px 0">טוען…</p></main>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;margin:16px 0;box-shadow:0 6px 0 var(--yel)}
+.big{font-size:clamp(30px,9vw,44px);font-weight:700;line-height:1.1;margin:4px 0}
+.say{color:var(--mute);font-size:15px}
+.def{font-size:18px;margin:12px 0 6px}
+.lbl{font-size:13px;color:var(--mute);margin-top:10px;direction:rtl;unicode-bidi:isolate}
+.en .lbl{text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.chip{background:var(--yel2);border-radius:99px;padding:3px 11px;font-size:15px}
+.chip.neg{background:light-dark(#fde3df,#40262a)}
+.ex{font-style:italic}
+.note{background:light-dark(#fff3f1,#3a2228);border-inline-start:4px solid var(--acc);padding:8px 12px;border-radius:10px;margin-top:12px;font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{flex:1;border-radius:14px;padding:10px 14px;font-weight:500;background:var(--line);min-width:120px}
+.btn.p{background:var(--ink);color:var(--bg)}.btn.ok{background:var(--ok);color:#fff}.btn.no{background:var(--acc);color:#fff}
+.snd{display:inline-flex;align-items:center;gap:6px;background:var(--yel);color:#1d2340;border-radius:99px;padding:0 14px;font-weight:500;font-size:15px}
+.he{margin-top:12px}
+.he summary{cursor:pointer;color:var(--mute);min-height:32px}
+.opt{display:block;width:100%;text-align:left;direction:ltr;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:17px}
+.opt.right{border-color:var(--ok);background:light-dark(#e6f6ee,#1b3a2d)}.opt.wrong{border-color:var(--acc);background:light-dark(#fde3df,#40262a)}
+.prog{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin-top:10px}
+.fb{margin-top:12px;font-weight:500;min-height:24px}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--acc)}
+.inp{width:100%;font:inherit;font-size:18px;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-top:12px}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px;direction:ltr}
+.match button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px;font-size:14px;text-align:left}
+.match .w{font-weight:700;font-size:16px}
+.match .sel{border-color:var(--ink)}.match .done{opacity:.35;border-color:var(--ok)}.match .bad{border-color:var(--acc)}
+.done-box{text-align:center;padding:30px 10px}
+.done-box .big{color:var(--ok)}
+.sheet{position:fixed;inset:0;background:rgba(10,12,30,.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet .card{width:100%;max-width:620px;margin:0;border-radius:22px 22px 0 0;max-height:88vh;overflow:auto;box-shadow:none}
+.demo{font-size:12px;color:var(--mute);margin-top:6px}
+</style>
+
+<script src="lessons.js"></script>
+<script>
+{
+const W = window.WORDS || {}, L = window.LESSONS || [];
+const KEY = 'eng-practice-v1';
+let P = {};
+try { P = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { P = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+const st = id => P[id] || (P[id] = { s: 'new', wrong: 0, right: 0 });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const $app = document.getElementById('app'), $ttl = document.getElementById('ttl'), $back = document.getElementById('back');
+const allIds = () => [...new Set(L.flatMap(l => l.words))].filter(id => W[id]);
+const isHard = id => { const p = st(id); return p.s === 'unknown' || (p.s !== 'known' && p.wrong > 0); };
+const known = ids => ids.filter(id => st(id).s === 'known').length;
+const srcName = { vocab: 'אוצר מילים', note: 'הערת המרצה', text: 'מתוך השיעור' };
+
+/* ---------- speech ---------- */
+function speak(text, rate = 0.9) {
+  try {
+    const s = window.speechSynthesis; if (!s) return;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate;
+    const v = s.getVoices().find(v => /en[-_]US/i.test(v.lang)); if (v) u.voice = v;
+    s.speak(u);
+  } catch (e) {}
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function listen(onText, onFail) {
+  if (!SR) return onFail('no');
+  try {
+    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 5;
+    r.onresult = e => onText([...e.results[0]].map(a => a.transcript));
+    r.onerror = e => onFail(e.error || 'err');
+    r.start();
+  } catch (e) { onFail('err'); }
+}
+const norm = s => s.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/* ---------- navigation ---------- */
+let stack = [];
+function go(view, push = true) { if (push) stack.push(view); view(); window.scrollTo(0, 0); $back.hidden = stack.length < 2; }
+$back.onclick = () => { stack.pop(); go(stack[stack.length - 1], false); };
+
+/* ---------- home ---------- */
+function home() {
+  $ttl.textContent = 'English Practice';
+  const all = allIds(), hard = all.filter(isHard);
+  $app.innerHTML = `
+  <section class="hero"><h2>בואי נתרגל</h2><p>בחרי שיעור, או תרגלי את כל המילים יחד.</p>
+    <div class="stats"><span class="pill">${all.length} מילים</span><span class="pill">${known(all)} יודעת</span><span class="pill">${hard.length} לחזרה</span></div></section>
+  <button class="tile" data-s="all"><b>כל המילים</b><small>כל אוצר המילים מכל השיעורים, בלי חלוקה</small>${bar(all)}</button>
+  <button class="tile" data-s="hard"><b>מילים לחזרה</b><small>${hard.length ? 'מילים שסימנת כלא ידועות או שטעית בהן' : 'אין כרגע. מילים שתסמני כ"לא יודעת" יופיעו כאן'}</small></button>
+  <div class="sec">השיעורים שלי</div>
+  ${L.map((l, i) => `<button class="tile" data-s="l${i}"><b class="en">${esc(l.title)}</b><small>${l.words.length} מילים · ${known(l.words)} יודעת</small>${bar(l.words)}</button>`).join('')}`;
+  $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const s = b.dataset.s;
+    if (s === 'all') go(() => scope('כל המילים', allIds));
+    else if (s === 'hard') go(() => scope('מילים לחזרה', () => allIds().filter(isHard)));
+    else { const l = L[+s.slice(1)]; go(() => scope(l.title, () => l.words.filter(id => W[id]))); }
+  });
+}
+const bar = ids => `<div class="bar"><i style="width:${ids.length ? Math.round(known(ids) / ids.length * 100) : 0}%"></i></div>`;
+
+/* ---------- scope (lesson / all / hard) ---------- */
+const MODES = [
+  ['cards', 'Aa', 'כרטיסיות', 'מילה, הסבר, יודעת / לא יודעת'],
+  ['guess', '?', 'נחשי את המילה', 'לפי הגדרה ומילים נרדפות'],
+  ['gap', '___', 'השלמת משפט', 'איזו מילה חסרה?'],
+  ['match', '⇄', 'התאמה', 'חברי מילה להגדרה'],
+  ['type', '⌨', 'שמיעה והקלדה', 'שומעים ומאייתים'],
+  ['speak', '◉', 'תרגול הגייה', 'הקשיבי וחזרי בקול'],
+  ['sentence', '✎', 'משפט משלך', 'השתמשי במילה במשפט']
+];
+function scope(name, getIds) {
+  $ttl.textContent = name;
+  const ids = getIds();
+  if (!ids.length) { $app.innerHTML = `<div class="done-box"><p>אין כאן מילים כרגע.</p></div>`; return; }
+  $app.innerHTML = `
+  <div class="sec">איך לתרגל? (${ids.length} מילים)</div>
+  <div class="modes">${MODES.map(m => `<button class="mode" data-m="${m[0]}"><span class="ic">${m[1]}</span><b>${m[2]}</b><small>${m[3]}</small></button>`).join('')}</div>
+  <div class="sec">המילים</div>
+  <input class="search en" id="q" placeholder="Search a word…" style="direction:ltr">
+  <ul class="wl" id="wl"></ul>`;
+  const draw = q => {
+    document.getElementById('wl').innerHTML = ids.filter(id => !q || (W[id].w + ' ' + W[id].he).toLowerCase().includes(q))
+      .map(id => { const p = st(id); const c = p.s === 'known' ? 'k' : isHard(id) ? 'u' : p.s === 'learning' ? 'l' : '';
+        return `<li><button data-w="${id}"><span class="dot ${c}"></span><span class="w en">${esc(W[id].w)}</span>${W[id].note ? '<span class="tag">הערה</span>' : ''}</button></li>`; }).join('');
+    document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => detail(b.dataset.w));
+  };
+  draw('');
+  document.getElementById('q').oninput = e => draw(e.target.value.toLowerCase().trim());
+  $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    const m = b.dataset.m, t = MODES.find(x => x[0] === m)[2];
+    go(() => { $ttl.textContent = t; RUN[m](order(getIds())); });
+  });
+}
+// unknown first, then new, then the rest; random inside each group
+const order = ids => { const g = id => isHard(id) ? 0 : st(id).s === 'new' ? 1 : st(id).s === 'learning' ? 1 : 2;
+  return shuffle(ids).sort((a, b) => g(a) - g(b)); };
+
+/* ---------- word card html ---------- */
+function wordHtml(id, opts = {}) {
+  const x = W[id];
+  return `<div class="en">
+    <div class="say">${esc(x.pos)}</div>
+    <div class="big">${esc(x.w)}</div>
+    <div class="say">/ ${esc(x.say)} /</div>
+    <div class="row" style="margin-top:8px"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">▶ השמעה</button><button class="snd" data-say="${esc(x.w)}" data-r="0.55">▶ לאט</button></div>
+    <div class="def">${esc(x.def)}</div>
+    ${x.syn.length ? `<div class="lbl" dir="rtl">מילים נרדפות</div><div class="chips">${x.syn.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>` : ''}
+    ${x.ant.length ? `<div class="lbl" dir="rtl">הפכים</div><div class="chips">${x.ant.map(s => `<span class="chip neg">${esc(s)}</span>`).join('')}</div>` : ''}
+    <div class="lbl" dir="rtl">דוגמה</div><div class="ex">${esc(x.ex)} <button class="snd" style="min-height:32px;padding:0 10px" data-say="${esc(x.ex)}" data-r="0.85">▶</button></div>
+    ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}
+  </div>
+  <details class="he"><summary>הצגת תרגום לעברית</summary><b>${esc(x.he)}</b></details>
+  <div class="demo">מקור: ${srcName[x.src] || ''}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) speak(b.dataset.say, +b.dataset.r || 0.9); });
+
+function detail(id) {
+  const d = document.createElement('div'); d.className = 'sheet';
+  d.innerHTML = `<div class="card">${wordHtml(id)}<div class="row"><button class="btn no" data-k="unknown">לא יודעת</button><button class="btn ok" data-k="known">יודעת</button></div><div class="row"><button class="btn" data-x>סגירה</button></div></div>`;
+  document.body.appendChild(d);
+  d.onclick = e => {
+    if (e.target === d || e.target.closest('[data-x]')) { d.remove(); return; }
+    const k = e.target.closest('[data-k]'); if (k) { st(id).s = k.dataset.k; save(); d.remove(); go(stack[stack.length - 1], false); }
+  };
+}
+
+function finish(msg, again) {
+  $app.innerHTML = `<div class="done-box"><div class="big">כל הכבוד!</div><p>${msg}</p><div class="row"><button class="btn p" id="ag">עוד סבב</button><button class="btn" id="bk">חזרה</button></div></div>`;
+  document.getElementById('ag').onclick = again; document.getElementById('bk').onclick = () => $back.click();
+}
+const mark = (id, ok) => { const p = st(id); if (ok) { p.right++; if (p.s === 'new') p.s = 'learning'; } else { p.wrong++; if (p.s === 'known') p.s = 'learning'; } save(); };
+const options = (id, pool, n = 4) => shuffle([id, ...shuffle(allIds().filter(x => x !== id)).slice(0, n - 1)]);
+
+/* ---------- practice modes ---------- */
+const RUN = {
+  cards(ids) {
+    let i = 0, flipped = false;
+    const show = () => {
+      if (i >= ids.length) return finish(`עברת על ${ids.length} מילים.`, () => RUN.cards(order(ids)));
+      const id = ids[i], x = W[id];
+      $app.innerHTML = `<div class="prog"><span>${i + 1} / ${ids.length}</span><span>${known(ids)} יודעת</span></div>
+      <div class="card">${flipped ? wordHtml(id) : `<div class="en" style="text-align:center;padding:30px 0"><div class="big">${esc(x.w)}</div><div class="say">${esc(x.pos)}</div>
+        <div class="row" style="justify-content:center"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">▶ השמעה</button></div></div><p style="text-align:center;color:var(--mute)">את יודעת מה זה? נסי להסביר לעצמך באנגלית.</p>`}</div>
+      ${flipped ? `<div class="row"><button class="btn no" id="no">לא יודעת</button><button class="btn ok" id="ok">יודעת</button></div>` : `<div class="row"><button class="btn p" id="flip">הצגת ההסבר</button></div>`}`;
+      if (!flipped) document.getElementById('flip').onclick = () => { flipped = true; show(); };
+      else {
+        document.getElementById('ok').onclick = () => { st(id).s = 'known'; save(); i++; flipped = false; show(); };
+        document.getElementById('no').onclick = () => { st(id).s = 'unknown'; save(); i++; flipped = false; show(); };
+      }
+    };
+    show();
+  },
+  guess(ids) { quiz(ids, id => { const x = W[id]; return `<div class="lbl">איזו מילה מתאימה?</div><div class="def en">${esc(x.def)}</div>${x.syn.length ? `<div class="lbl">רמז: מילים נרדפות</div><div class="chips en">${x.syn.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>` : ''}`; }, 'guess'); },
+  gap(ids) { quiz(ids, id => `<div class="lbl">איזו מילה חסרה?</div><div class="def en">${esc(W[id].gap).replace('___', '<b>_____</b>')}</div>`, 'gap'); },
+  match(ids) {
+    const set = ids.slice(0, 5); if (set.length < 2) return finish('צריך לפחות 2 מילים להתאמה.', () => $back.click());
+    const defs = shuffle(set); let sel = null, left = set.length, errs = 0;
+    $app.innerHTML = `<div class="lbl">לחצי על מילה ואז על ההגדרה שלה</div><div class="card"><div class="match">${set.map((id, k) => `<button class="w" data-a="${id}">${esc(W[id].w)}</button><button data-d="${defs[k]}">${esc(W[defs[k]].def)}</button>`).join('')}</div></div><div class="fb" id="fb"></div>`;
+    $app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { if (b.classList.contains('done')) return; $app.querySelectorAll('[data-a]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = b; speak(W[b.dataset.a].w); });
+    $app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+      if (!sel || b.classList.contains('done')) return;
+      if (sel.dataset.a === b.dataset.d) { sel.className = 'w done'; b.className = 'done'; mark(b.dataset.d, true); sel = null; if (!--left) setTimeout(() => finish(`התאמת את כל המילים${errs ? `, עם ${errs} טעויות` : ' בלי טעויות'}.`, () => RUN.match(order(ids))), 400); }
+      else { errs++; mark(sel.dataset.a, false); b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 600); }
+    });
+  },
+  type(ids) {
+    let i = 0, score = 0;
+    const show = () => {
+      if (i >= ids.length) return finish(`${score} מתוך ${ids.length} נכונות.`, () => RUN.type(order(ids)));
+      const id = ids[i], x = W[id];
+      $app.innerHTML = `<div class="prog"><span>${i + 1} / ${ids.length}</span><span>${score} נכונות</span></div>
+      <div class="card" style="text-align:center"><div class="lbl">הקשיבי והקלידי את המילה</div>
+        <div class="row" style="justify-content:center"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">▶ השמעה</button><button class="snd" data-say="${esc(x.w)}" data-r="0.55">▶ לאט</button></div>
+        <input class="inp en" id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type here">
+        <div class="fb" id="fb"></div></div>
+      <div class="row"><button class="btn p" id="chk">בדיקה</button><button class="btn" id="hint">רמז</button></div>`;
+      setTimeout(() => speak(x.w), 300);
+      const inp = document.getElementById('in'), fb = document.getElementById('fb'), chk = document.getElementById('chk');
+      document.getElementById('hint').onclick = () => { fb.className = 'fb'; fb.innerHTML = `<span class="en">${esc(x.def)}</span>`; };
+      const check = () => {
+        if (chk.dataset.next) { i++; return show(); }
+        const ok = norm(inp.value) === norm(x.w); mark(id, ok); if (ok) score++;
+        fb.className = 'fb ' + (ok ? 'ok' : 'no');
+        fb.innerHTML = ok ? 'נכון!' : `התשובה: <b class="en">${esc(x.w)}</b>`;
+        chk.textContent = 'הבא'; chk.dataset.next = 1;
+      };
+      chk.onclick = check; inp.onkeydown = e => { if (e.key === 'Enter') check(); };
+    };
+    show();
+  },
+  speak(ids) {
+    let i = 0;
+    const show = () => {
+      if (i >= ids.length) return finish('סיימת סבב הגייה.', () => RUN.speak(order(ids)));
+      const id = ids[i], x = W[id];
+      $app.innerHTML = `<div class="prog"><span>${i + 1} / ${ids.length}</span></div>
+      <div class="card" style="text-align:center"><div class="big en">${esc(x.w)}</div><div class="say en">/ ${esc(x.say)} /</div>
+        ${x.note ? `<div class="note en" style="text-align:left">${esc(x.note)}</div>` : ''}
+        <div class="row" style="justify-content:center"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">▶ השמעה</button><button class="snd" data-say="${esc(x.w)}" data-r="0.55">▶ לאט</button></div>
+        <p style="color:var(--mute)">הקשיבי, ואז אמרי את המילה בקול</p>
+        <button class="btn p" id="mic" style="width:100%">● לחצי ודברי</button>
+        <div class="fb" id="fb"></div></div>
+      <div class="row"><button class="btn no" id="no">עוד צריכה לתרגל</button><button class="btn ok" id="ok">יצא לי טוב</button></div>`;
+      const fb = document.getElementById('fb');
+      document.getElementById('mic').onclick = () => {
+        fb.className = 'fb'; fb.textContent = 'מקשיבה…';
+        listen(alts => {
+          const ok = alts.some(a => norm(a).includes(norm(x.w)));
+          fb.className = 'fb ' + (ok ? 'ok' : 'no');
+          fb.innerHTML = ok ? 'מעולה, הבנתי אותך!' : `שמעתי: <span class="en">"${esc(alts[0])}"</span> · נסי שוב`;
+          mark(id, ok);
+        }, () => { fb.className = 'fb'; fb.textContent = 'המיקרופון לא זמין כאן. אמרי את המילה בקול וסמני בעצמך איך יצא.'; });
+      };
+      document.getElementById('ok').onclick = () => { i++; show(); };
+      document.getElementById('no').onclick = () => { st(id).s = st(id).s === 'known' ? 'learning' : 'unknown'; save(); i++; show(); };
+    };
+    show();
+  },
+  sentence(ids) {
+    let i = 0;
+    const show = () => {
+      if (i >= ids.length) return finish('כתבת ואמרת משפטים עם כל המילים!', () => RUN.sentence(order(ids)));
+      const id = ids[i], x = W[id];
+      $app.innerHTML = `<div class="prog"><span>${i + 1} / ${ids.length}</span></div>
+      <div class="card"><div class="lbl">אמרי או כתבי משפט משלך עם המילה:</div><div class="big en">${esc(x.w)}</div>
+        <div class="def en">${esc(x.def)}</div>
+        <textarea class="inp en" id="in" rows="3" placeholder="Write or say your sentence…"></textarea>
+        <div class="row"><button class="btn" id="mic">● להגיד בקול</button><button class="btn p" id="chk">בדיקה</button></div>
+        <div class="fb" id="fb"></div></div>
+      <div class="row"><button class="btn" id="nx">למילה הבאה</button></div>`;
+      const inp = document.getElementById('in'), fb = document.getElementById('fb');
+      document.getElementById('mic').onclick = () => listen(a => { inp.value = a[0]; }, () => { fb.className = 'fb'; fb.textContent = 'המיקרופון לא זמין כאן. אפשר להגיד בקול ואז להקליד.'; });
+      document.getElementById('chk').onclick = () => {
+        const s = norm(inp.value), stem = norm(x.w).slice(0, Math.max(4, norm(x.w).length - 2));
+        if (s.split(' ').length < 3) { fb.className = 'fb no'; fb.textContent = 'נסי משפט קצת יותר ארוך.'; return; }
+        const ok = s.includes(stem); mark(id, ok);
+        fb.className = 'fb ' + (ok ? 'ok' : 'no');
+        fb.innerHTML = (ok ? 'יפה! השתמשת במילה. ' : 'לא מצאתי את המילה במשפט. ') + `<br><span style="color:var(--mute)">דוגמה:</span> <span class="en">${esc(x.ex)}</span>`;
+      };
+      document.getElementById('nx').onclick = () => { i++; show(); };
+    };
+    show();
+  }
+};
+function quiz(ids, prompt, kind) {
+  let i = 0, score = 0;
+  const show = () => {
+    if (i >= ids.length) return finish(`${score} מתוך ${ids.length} נכונות.`, () => RUN[kind](order(ids)));
+    const id = ids[i], opts = options(id);
+    $app.innerHTML = `<div class="prog"><span>${i + 1} / ${ids.length}</span><span>${score} נכונות</span></div>
+      <div class="card">${prompt(id)}${opts.map(o => `<button class="opt" data-o="${o}">${esc(W[o].w)}</button>`).join('')}<div class="fb" id="fb"></div></div>
+      <div class="row"><button class="btn p" id="nx" hidden>הבא</button></div>`;
+    $app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+      if (document.getElementById('nx').hidden === false) return;
+      const ok = b.dataset.o === id; mark(id, ok); if (ok) score++;
+      b.classList.add(ok ? 'right' : 'wrong');
+      $app.querySelector(`[data-o="${id}"]`).classList.add('right');
+      const fb = document.getElementById('fb'); fb.className = 'fb ' + (ok ? 'ok' : 'no');
+      fb.innerHTML = (ok ? 'נכון!' : 'לא הפעם.') + ` <span class="en">${esc(W[id].w)}</span> = ${esc(W[id].he)}`;
+      speak(kind === 'gap' ? W[id].gap.replace('___', W[id].w) : W[id].w);
+      document.getElementById('nx').hidden = false;
+    });
+    document.getElementById('nx').onclick = () => { i++; show(); };
+  };
+  show();
+}
+
+try { window.speechSynthesis && speechSynthesis.getVoices(); } catch (e) {}
+go(home);
+}
+</script>
+</body>
+</html>
