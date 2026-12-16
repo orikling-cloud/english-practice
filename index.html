@@ -131,6 +131,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .live{min-height:24px;margin-top:10px;color:var(--mute);text-align:center;font-size:17px}
 .fb.mid{color:light-dark(#b25a00,#ffb066)}
 .wl .heb{color:var(--mute);font-size:14px;direction:rtl;max-width:45%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:160px;padding:18px 16px;border-radius:20px;background:var(--soft);text-align:start}
+.tile .ic{width:44px;height:44px;border-radius:12px;background:var(--bg);color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:auto;direction:ltr}
+.tile b{font-size:18px;font-weight:700;line-height:1.25}.tile small{color:var(--mute);font-size:13px;line-height:1.4}
+.tile.main{background:var(--acc);color:var(--onacc)}.tile.main small{color:inherit;opacity:.85}.tile.main .ic{background:rgba(255,255,255,.2);color:inherit}
+.num{font-size:18px;font-weight:800}
+.said{margin-top:14px;padding:12px 14px;background:var(--soft);border-radius:12px;font-size:17px;line-height:1.5}
+.said mark{background:light-dark(#fde0dc,#4a2320);color:inherit;border-radius:4px;padding:0 2px}
+.checks{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks>li{padding-inline-start:22px;position:relative;font-weight:500}
+.checks>li::before{content:'';position:absolute;inset-inline-start:0;top:8px;width:10px;height:10px;border-radius:50%;background:var(--line2)}
+.checks .ok{color:var(--ok)}.checks .ok::before{background:var(--ok)}.checks .no{color:var(--bad)}.checks .no::before{background:var(--bad)}.checks .mid{color:light-dark(#b25a00,#ffb066)}.checks .mid::before{background:var(--rev)}
+.fixes{list-style:none;margin:6px 0 0;padding:0;color:var(--ink);font-weight:400}
+.fixes li{padding:4px 0}.fixes s{color:var(--bad)}.fixes b{color:var(--ok)}.fixes small{display:block;color:var(--mute)}
 </style>
 
 <script src="lessons.js"></script>
@@ -186,7 +200,7 @@ function stopRec() {
   try { REC.mr && REC.mr.state !== 'inactive' && REC.mr.stop(); } catch (e) {}
   clearTimeout(REC.timer);
 }
-async function startRec({ onInterim, onFinal, onAudio, onFail }) {
+async function startRec({ onInterim, onFinal, onAudio, onFail, max = 7000 }) {
   stopRec();
   const R = REC = { done: false };
   const finish = alts => { if (R.done) return; R.done = true; stopRec(); onFinal(alts); };
@@ -208,8 +222,23 @@ async function startRec({ onInterim, onFinal, onAudio, onFail }) {
   };
   sr.onerror = e => { if (R.done) return; R.done = true; stopRec(); onFail(e.error === 'not-allowed' ? 'mic' : 'none'); };
   sr.onend = () => { if (!R.done) { R.done = true; stopRec(); onFail('none'); } };
-  R.timer = setTimeout(stopRec, 7000);
+  R.timer = setTimeout(stopRec, max);
   try { sr.start(); } catch (e) { R.done = true; stopRec(); onFail('none'); }
+}
+
+/* ---------- wording check (LanguageTool, free public API) ---------- */
+// speech recognition gives "i think he go" -> "I think he go."
+const sentence = t => { t = t.trim().replace(/\bi\b/g, 'I'); t = t.charAt(0).toUpperCase() + t.slice(1); return /[.!?]$/.test(t) ? t : t + '.'; };
+const SKIP_CAT = new Set(['CASING', 'PUNCTUATION', 'TYPOGRAPHY', 'STYLE', 'REDUNDANCY']);
+async function grammar(text) {
+  const r = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ text, language: 'en-US' }) });
+  if (!r.ok) throw new Error(r.status);
+  const ms = ((await r.json()).matches || []).filter(m => !SKIP_CAT.has(m.rule && m.rule.category && m.rule.category.id)).sort((a, b) => a.offset - b.offset);
+  let fixed = text, marked = '', at = 0;
+  [...ms].reverse().forEach(m => { const v = m.replacements && m.replacements[0] && m.replacements[0].value; if (v != null) fixed = fixed.slice(0, m.offset) + v + fixed.slice(m.offset + m.length); });
+  ms.forEach(m => { marked += esc(text.slice(at, m.offset)) + `<mark>${esc(text.substr(m.offset, m.length))}</mark>`; at = m.offset + m.length; });
+  marked += esc(text.slice(at));
+  return { fixed, marked, matches: ms.map(m => ({ bad: text.substr(m.offset, m.length), fix: m.replacements && m.replacements[0] && m.replacements[0].value, msg: m.shortMessage || m.message })) };
 }
 const norm = s => s.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -227,8 +256,8 @@ const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
 const MIC = sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>');
 const SECT = {
   cards: ['פירוש מילים', 'כרטיסיות מאנגלית לעברית', 'Aa'],
-  pron: ['הגייה נכונה', 'חלוקה להברות כמו במצגת, הקלטה ומשוב', MIC],
-  more: ['דרכי תרגול נוספות', 'השלמת משפט, התאמה, נחשי את המילה ועוד', sv('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/>')]
+  pron: ['הגייה נכונה', 'הגיית מילה או משפט, הקלטה ומשוב', MIC],
+  more: ['דרכי תרגול נוספות', 'נחשי את המילה, השלמת משפט והתאמה', sv('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/>')]
 };
 const row = (attr, ic, title, sub, en = false) => `<li><button class="mode" ${attr}><span class="ic">${ic}</span><span class="t"><b${en ? ' class="en" style="text-align:right"' : ''}>${title}</b><small>${sub}</small></span>${CHEV}</button></li>`;
 
@@ -253,47 +282,49 @@ function home() {
   $app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go(() => lessonWords(+b.dataset.l)));
 }
 
-/* ---------- pick: all words or one lesson ---------- */
+/* ---------- tiles and lesson picker ---------- */
+const ALLIC = sv('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>');
+const LESIC = sv('<path d="M4 5h11M4 12h11M4 19h11"/><path d="M19 5h1M19 12h1M19 19h1"/>');
+const SAYIC = sv('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>');
+// a page of big tiles; items: [icon, title, sub, onClick]
+function tiles(head, sub, items, hi = false) {
+  $app.innerHTML = `<section class="hello"><small>${sub}</small><h2 style="font-size:32px">${head}</h2></section>
+  <div class="tiles">${items.map((t, i) => `<button class="tile${hi && i === 0 ? ' main' : ''}" data-t="${i}"><span class="ic">${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>`;
+  $app.querySelectorAll('[data-t]').forEach(b => b.onclick = items[+b.dataset.t][3]);
+}
+// numbered lessons; f filters a lesson's words; start(title, getIds)
+function lessonPick(head, f, start) {
+  $app.innerHTML = `<section class="hello"><small>בחרי שיעור</small><h2 style="font-size:32px">${head}</h2></section>
+  <ul class="modes">${LS.map((l, i) => [l, i, f(l.ids).length]).filter(x => x[2]).map(([l, i, n]) =>
+    row(`data-n="${i}"`, `<span class="num">${i + 1}</span>`, esc(l.title), `שיעור ${i + 1} · ${n} מילים`, true)).join('')}</ul>`;
+  $app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const l = LS[+b.dataset.n]; start(l.title, () => f(l.ids)); });
+}
+// two tiles: all words / by lesson
+function scopeTiles(head, f, start) {
+  tiles(head, 'כל המילים או שיעור אחד', [
+    [ALLIC, 'כל המילים', `${f(allIds()).length} מילים מכל השיעורים`, () => start('כל המילים', () => f(allIds()))],
+    [LESIC, 'לפי שיעורים', `${LS.length} שיעורים, לפי הסדר`, () => go(() => { $ttl.textContent = head; lessonPick(head, f, start); })]
+  ], true);
+}
+const runner = (ttl, m) => (title, get) => go(() => { $ttl.textContent = ttl; RUN[m](order(get())); });
+const same = ids => ids, pronOnly = ids => ids.filter(id => PR[id]);
+
+/* ---------- the three sections ---------- */
 function pick(kind) {
   const [name, sub] = SECT[kind];
   $ttl.textContent = name;
-  const f = kind === 'pron' ? (ids => ids.filter(id => PR[id])) : (ids => ids);
-  const opts = [['כל המילים', () => f(allIds()), 'מכל השיעורים', false]];
-  LS.forEach((l, i) => opts.push([l.title, () => f(l.ids), `שיעור ${i + 1}`, true]));
-  const hard = f(allIds().filter(isHard));
-  if (hard.length) opts.push(['מילים לחזרה', () => f(allIds().filter(isHard)), 'מילים שסימנת כ״עוד לא״ או שטעית בהן', false]);
-  const shown = opts.map(o => [...o, o[1]().length]).filter(o => o[4]);
-  $app.innerHTML = `
-  <section class="hello"><small>${sub}</small><h2 style="font-size:32px">${name}</h2></section>
-  <div class="sec">מה לתרגל?</div>
-  <ul class="modes">${shown.map((o, i) => row(`data-p="${i}"`, o[4], esc(o[0]), `${o[2]} · ${o[4]} מילים`, o[3])).join('')}</ul>`;
-  $app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    const [title, get] = shown[+b.dataset.p];
-    if (kind === 'more') go(() => modes(title, get));
-    else go(() => { $ttl.textContent = name; RUN[kind](order(get())); });
-  });
+  if (kind === 'cards') return scopeTiles(name, same, runner(name, 'cards'));
+  if (kind === 'pron') return tiles(name, 'מה מתרגלים?', [
+    [MIC, 'הגיית מילה', 'מילים מחולקות להברות כמו במצגת, לפי שיעור', () => go(() => { $ttl.textContent = 'הגיית מילה'; lessonPick('הגיית מילה', pronOnly, runner('הגיית מילה', 'pron')); })],
+    [SAYIC, 'הגיית משפט', 'אומרים משפט עם המילה ומקבלים תיקון', () => go(() => { $ttl.textContent = 'הגיית משפט'; scopeTiles('הגיית משפט', same, runner('הגיית משפט', 'say')); })]
+  ]);
+  tiles(name, 'איזה תרגול?', MODES.map(m => [m[1], m[2], m[3], () => go(() => { $ttl.textContent = m[2]; scopeTiles(m[2], same, runner(m[2], m[0])); })]));
 }
-
-/* ---------- more practice: choose the type ---------- */
 const MODES = [
   ['guess', '?', 'נחשי את המילה', 'לפי הגדרה ומילים נרדפות'],
   ['gap', '___', 'השלמת משפט', 'איזו מילה חסרה?'],
-  ['match', '⇄', 'התאמה', 'חברי מילה להגדרה'],
-  ['type', sv('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'), 'שמיעה והקלדה', 'שומעים ומאייתים'],
-  ['sentence', sv('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'), 'משפט משלך', 'השתמשי במילה במשפט']
+  ['match', '⇄', 'התאמה', 'חברי מילה להגדרה']
 ];
-function modes(name, getIds) {
-  $ttl.textContent = 'דרכי תרגול נוספות';
-  const ids = getIds();
-  $app.innerHTML = `
-  <section class="hello"><small>${ids.length} מילים</small><h2 class="en" style="text-align:right;font-size:30px">${esc(name)}</h2></section>
-  <div class="sec">איזה תרגול?</div>
-  <ul class="modes">${MODES.map(m => row(`data-m="${m[0]}"`, m[1], m[2], m[3])).join('')}</ul>`;
-  $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
-    const m = b.dataset.m, t = MODES.find(x => x[0] === m)[2];
-    go(() => { $ttl.textContent = t; RUN[m](order(getIds())); });
-  });
-}
 
 /* ---------- the words of one lesson ---------- */
 function lessonWords(n) {
@@ -391,31 +422,6 @@ const RUN = {
       else { errs++; mark(sel.dataset.a, false); b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 600); }
     });
   },
-  type(ids) {
-    let i = 0, score = 0;
-    const show = () => {
-      if (i >= ids.length) return finish(`${score} מתוך ${ids.length} נכונות.`, () => RUN.type(order(ids)));
-      const id = ids[i], x = W[id];
-      $app.innerHTML = `${prog(i, ids.length, `${score} נכונות`)}
-      <div class="card center"><div class="lbl">הקשיבי והקלידי את המילה</div>
-        <div class="row" style="justify-content:center"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">${SPK} Listen</button><button class="snd" data-say="${esc(x.w)}" data-r="0.55">Slow</button></div>
-        <input class="inp en" id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type here">
-        <div class="fb" id="fb"></div></div>
-      <div class="row"><button class="btn p" id="chk">בדיקה</button><button class="btn" id="hint">רמז</button></div>`;
-      setTimeout(() => speak(x.w), 300);
-      const inp = document.getElementById('in'), fb = document.getElementById('fb'), chk = document.getElementById('chk');
-      document.getElementById('hint').onclick = () => { fb.className = 'fb'; fb.innerHTML = `<span class="en">${esc(x.def)}</span>`; };
-      const check = () => {
-        if (chk.dataset.next) { i++; return show(); }
-        const ok = norm(inp.value) === norm(x.w); mark(id, ok); if (ok) score++;
-        fb.className = 'fb ' + (ok ? 'ok' : 'no');
-        fb.innerHTML = ok ? 'נכון!' : `התשובה: <b class="en">${esc(x.w)}</b>`;
-        chk.textContent = 'הבא'; chk.dataset.next = 1;
-      };
-      chk.onclick = check; inp.onkeydown = e => { if (e.key === 'Enter') check(); };
-    };
-    show();
-  },
   pron(ids) {
     let i = 0;
     const show = () => {
@@ -469,26 +475,66 @@ const RUN = {
     };
     show();
   },
-  sentence(ids) {
+  say(ids) {
     let i = 0;
     const show = () => {
-      if (i >= ids.length) return finish('כתבת ואמרת משפטים עם כל המילים!', () => RUN.sentence(order(ids)));
+      stopRec();
+      if (i >= ids.length) return finish('סיימת סבב משפטים!', () => RUN.say(order(ids)));
       const id = ids[i], x = W[id];
       $app.innerHTML = `${prog(i, ids.length)}
-      <div class="card"><div class="lbl">אמרי או כתבי משפט משלך עם המילה:</div><div class="big en">${esc(x.w)}</div>
-        <div class="def en">${esc(x.def)}</div>
-        <textarea class="inp en" id="in" rows="3" placeholder="Write or say your sentence…"></textarea>
-        <div class="row"><button class="btn" id="mic">להגיד בקול</button><button class="btn p" id="chk">בדיקה</button></div>
-        <div class="fb" id="fb"></div></div>
+      <div class="card">
+        <div class="lbl">אמרי בקול משפט משלך עם המילה:</div>
+        <div class="big en">${esc(x.w)}</div>
+        <div class="say" style="direction:rtl">${esc(x.he)}</div>
+        <div class="row"><button class="snd" data-say="${esc(x.w)}" data-r="0.9">${SPK} Listen</button></div>
+        <details class="he"><summary>צריכה רעיון? דוגמה</summary><div class="ex en">${esc(x.ex)}</div></details>
+        <button class="mic" id="mic">${MIC}<span id="micl">הקליטי משפט</span></button>
+        <div class="live en" id="live" aria-live="polite"></div>
+        <div id="res" aria-live="polite"></div>
+        <div class="row" id="cmp" style="justify-content:center" hidden><button class="snd" id="mine">${SPK} ההקלטה שלי</button><button class="snd" id="fix" hidden>${SPK} המשפט המתוקן</button></div>
+      </div>
       <div class="row"><button class="btn" id="nx">למילה הבאה</button></div>`;
-      const inp = document.getElementById('in'), fb = document.getElementById('fb');
-      document.getElementById('mic').onclick = () => listen(a => { inp.value = a[0]; }, () => { fb.className = 'fb'; fb.textContent = 'המיקרופון לא זמין כאן. אפשר להגיד בקול ואז להקליד.'; });
-      document.getElementById('chk').onclick = () => {
-        const s = norm(inp.value), stem = norm(x.w).slice(0, Math.max(4, norm(x.w).length - 2));
-        if (s.split(' ').length < 3) { fb.className = 'fb no'; fb.textContent = 'נסי משפט קצת יותר ארוך.'; return; }
-        const ok = s.includes(stem); mark(id, ok);
-        fb.className = 'fb ' + (ok ? 'ok' : 'no');
-        fb.innerHTML = (ok ? 'יפה! השתמשת במילה. ' : 'לא מצאתי את המילה במשפט. ') + `<br><span style="color:var(--mute)">דוגמה:</span> <span class="en">${esc(x.ex)}</span>`;
+      const mic = document.getElementById('mic'), micl = document.getElementById('micl'), live = document.getElementById('live'), res = document.getElementById('res'), cmp = document.getElementById('cmp'), fixB = document.getElementById('fix');
+      let audioUrl = null;
+      document.getElementById('mine').onclick = () => { if (audioUrl) new Audio(audioUrl).play(); };
+      const idle = () => { mic.classList.remove('on'); micl.textContent = 'להקליט שוב'; };
+      mic.onclick = () => {
+        if (mic.classList.contains('on')) return stopRec();
+        mic.classList.add('on'); micl.textContent = 'מקשיבה… לחצי לסיום'; live.textContent = ''; res.innerHTML = ''; fixB.hidden = true;
+        startRec({
+          max: 15000,
+          onInterim: t => { live.textContent = t; },
+          onAudio: url => { audioUrl = url; cmp.hidden = false; },
+          onFinal: async alts => {
+            idle();
+            const heard = (alts[0] && alts[0].t || '').trim(), conf = alts[0] ? alts[0].c : 0;
+            live.textContent = '';
+            if (heard.split(/\s+/).length < 3) { res.innerHTML = `<div class="fb no">שמעתי רק: <span class="en">"${esc(heard)}"</span>. נסי משפט קצת יותר ארוך.</div>`; return; }
+            const stem = norm(x.w).slice(0, Math.max(4, norm(x.w).length - 2)), used = norm(heard).includes(stem);
+            const pron = !conf || conf >= 0.75 ? ['ok', 'ההגייה ברורה: הבנתי את כל המשפט.'] : conf >= 0.5 ? ['mid', 'ההגייה כמעט ברורה. נסי לומר לאט ולהדגיש כל מילה.'] : ['no', 'לא הכל היה ברור. האזיני למשפט המתוקן ונסי שוב לאט.'];
+            res.innerHTML = `<div class="said en"><span class="lbl" style="display:block;text-align:right">שמעתי:</span><span id="hs">${esc(sentence(heard))}</span></div>
+              <ul class="checks">
+                <li class="${used ? 'ok' : 'no'}">${used ? `השתמשת במילה <b class="en">${esc(x.w)}</b>` : `לא שמעתי את המילה <b class="en">${esc(x.w)}</b> במשפט`}</li>
+                <li class="${pron[0]}">${pron[1]}</li>
+                <li class="mid" id="gr">בודקת ניסוח…</li>
+              </ul>`;
+            mark(id, used && pron[0] !== 'no');
+            const gr = document.getElementById('gr');
+            try {
+              const g = await grammar(sentence(heard));
+              if (!g.matches.length) { gr.className = 'ok'; gr.textContent = 'הניסוח תקין.'; }
+              else {
+                gr.className = 'no'; gr.innerHTML = `יש מה לתקן בניסוח:<ul class="fixes en">${g.matches.map(m => `<li><s>${esc(m.bad)}</s> → <b>${esc(m.fix || '?')}</b> <small>${esc(m.msg)}</small></li>`).join('')}</ul>
+                  <div class="said en" style="margin-top:8px"><span class="lbl" style="display:block;text-align:right">המשפט המתוקן:</span>${esc(g.fixed)}</div>`;
+                document.getElementById('hs').innerHTML = g.marked;
+                fixB.hidden = false; fixB.onclick = () => speak(g.fixed, 0.85);
+              }
+            } catch (e) { gr.className = ''; gr.textContent = 'לא הצלחתי לבדוק ניסוח עכשיו (צריך חיבור לאינטרנט).'; }
+          },
+          onFail: why => { idle(); res.innerHTML = `<div class="fb">${why === 'nosr'
+            ? 'בדפדפן הזה אין זיהוי דיבור. אפשר לנסות ב־Chrome או ב־Safari.'
+            : why === 'mic' ? 'אין גישה למיקרופון. צריך לאשר אותה בדפדפן.' : 'לא שמעתי כלום. נסי שוב, קרוב יותר למיקרופון.'}</div>`; }
+        });
       };
       document.getElementById('nx').onclick = () => { i++; show(); };
     };
