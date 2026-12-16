@@ -1330,3 +1330,29 @@ window.LESSONS = [
     ]
   }
 ];
+
+// ===== Pronunciation practice =====
+// Words the teacher split into sound chunks on the lesson slides, plus a few that are hard for Hebrew speakers.
+// The chunks and the stress come from each word's `say` (CAPS = the stressed part).
+// tip: extra advice in Hebrew (optional). Add new words here after each lesson.
+window.PRON = [
+  // from the slides
+  { id: "satisfied" }, { id: "measured" }, { id: "laugh", tip: "gh בסוף נשמע כמו F. אין כאן ג׳ או ג." },
+  { id: "accelerate" }, { id: "breakthrough" }, { id: "experience" }, { id: "experiment" }, { id: "examine" },
+  { id: "competitor" }, { id: "creativity" }, { id: "society" }, { id: "unencumbered" }, { id: "features" }, { id: "brackets" },
+  { id: "signal" }, { id: "qualities" }, { id: "delusional" }, { id: "defensive" }, { id: "criticize" },
+  { id: "procrastination" }, { id: "clingy" }, { id: "notice" },
+  { id: "exact" }, { id: "excitement" }, { id: "architecture", tip: "ch כאן נשמע כמו K, לא כמו צ׳." }, { id: "ceramics", tip: "c בהתחלה נשמע כמו S." },
+  { id: "achieve" }, { id: "concept" }, { id: "practised" },
+  { id: "lecture" }, { id: "tuition-fees" }, { id: "advertising" },
+  // hard for Hebrew speakers
+  { id: "through", tip: "th: הלשון בין השיניים ונושפים. לא ת׳ ולא ס׳." },
+  { id: "wealth", tip: "th בסוף המילה: הלשון בין השיניים. לא welt ולא wels." },
+  { id: "youth", tip: "th בסוף המילה: הלשון בין השיניים." },
+  { id: "wheat", tip: "W ולא V: מעגלים את השפתיים, כמו בהתחלה של ׳וואו׳." },
+  { id: "well-being", tip: "W ולא V בהתחלה." },
+  { id: "comfortable", tip: "רק 3 חלקים: KUMF-ter-bul. לא com-for-ta-ble." },
+  { id: "content", tip: "כתואר (מרוצה) ההדגשה בחלק השני." },
+  { id: "fifteen", tip: "ההדגשה בסוף: fif-TEEN. ככה מבדילים מ־fifty." },
+  { id: "fifty", tip: "ההדגשה בהתחלה: FIF-tee. ככה מבדילים מ־fifteen." }
+];
