@@ -144,6 +144,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .checks>li::before{content:'';position:absolute;inset-inline-start:0;top:8px;width:10px;height:10px;border-radius:50%;background:var(--line2)}
 .checks .ok{color:var(--ok)}.checks .ok::before{background:var(--ok)}.checks .no{color:var(--bad)}.checks .no::before{background:var(--bad)}.checks .mid{color:light-dark(#b25a00,#ffb066)}.checks .mid::before{background:var(--rev)}
 .fixes{list-style:none;margin:6px 0 0;padding:0;color:var(--ink);font-weight:400}
+.today{width:100%;display:flex;align-items:center;gap:14px;margin-top:24px;padding:18px 16px;border-radius:20px;background:var(--acc);color:var(--onacc);text-align:start}
+.today .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex:none}
+.today .t{flex:1}.today b{display:block;font-size:19px;font-weight:800}.today small{font-size:13px;opacity:.88;line-height:1.4;display:block}
+.today .chev{color:inherit;opacity:.8}
+.today.done{background:var(--soft);color:var(--ink)}.today.done .ic{background:var(--bg);color:var(--ok)}.today.done small{color:var(--mute);opacity:1}
+.stage{display:inline-block;font-size:12px;font-weight:700;color:var(--acc);background:var(--soft);border-radius:6px;padding:1px 8px}
 .fixes li{padding:4px 0}.fixes s{color:var(--bad)}.fixes b{color:var(--ok)}.fixes small{display:block;color:var(--mute)}
 </style>
 
@@ -160,11 +166,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const $app = document.getElementById('app'), $ttl = document.getElementById('ttl'), $back = document.getElementById('back');
 const allIds = () => [...new Set(L.flatMap(l => l.words))].filter(id => W[id]);
+const touch = id => { st(id).t = Date.now(); };
 const isHard = id => { const p = st(id); return p.s === 'unknown' || (p.s !== 'known' && p.wrong > 0); };
 const known = ids => ids.filter(id => st(id).s === 'known').length;
 const SPK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
 const CHEV = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-const prog = (i, n, right = '') => `<div class="pbar"><i style="width:${Math.round(i / n * 100)}%"></i></div><div class="prog"><span>${i + 1} / ${n}</span><span>${right}</span></div>`;
+let DAY = null; // the daily session in progress: { off, total, label }
+const prog = (i, n, right = '') => { if (DAY) { i += DAY.off; n = DAY.total; right = `<span class="stage">${DAY.label}</span>`; }
+  return `<div class="pbar"><i style="width:${Math.round(i / n * 100)}%"></i></div><div class="prog"><span>${i + 1} / ${n}</span><span>${right}</span></div>`; };
 const pct = ids => ids.length ? Math.round(known(ids) / ids.length * 100) : 0;
 const srcName = { vocab: 'אוצר מילים', note: 'הערת המרצה', text: 'מתוך השיעור' };
 
@@ -273,11 +282,14 @@ function home() {
     <div class="seg" aria-hidden="true">${k ? `<i class="k" style="width:${k / n * 100}%"></i>` : ''}${hard.length ? `<i class="r" style="width:${hard.length / n * 100}%"></i>` : ''}<i style="flex:1"></i></div>
     <div class="legend"><span><i class="k"></i>ידועות</span><span><i class="r"></i>לחזרה (${hard.length})</span><span><i></i>חדשות</span></div>
   </section>
+  ${todayBtn()}
   <div class="sec">מה מתרגלים?</div>
   <ul class="modes">${Object.entries(SECT).map(([key, v]) => row(`data-h="${key}"`, v[2], v[0], v[1])).join('')}</ul>
   <div class="sec">המילים מכל שיעור</div>
   <ul class="ls">${LS.map((l, i) => { const p = pct(l.ids);
     return `<li><button data-l="${i}"><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="t"><b class="en">${esc(l.title)}</b><small>${l.ids.length} מילים</small></span><span class="pc${p === 100 ? ' full' : p === 0 ? ' zero' : ''}">${p}%</span></button></li>`; }).join('')}</ul>`;
+  DAY = null; stopRec();
+  document.getElementById('today').onclick = () => go(daily);
   $app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => go(() => pick(b.dataset.h)));
   $app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go(() => lessonWords(+b.dataset.l)));
 }
@@ -381,15 +393,15 @@ function finish(msg, again) {
   $app.innerHTML = `<div class="done-box"><div class="big">כל הכבוד!</div><p>${msg}</p><div class="row"><button class="btn p" id="ag">עוד סבב</button><button class="btn" id="bk">חזרה</button></div></div>`;
   document.getElementById('ag').onclick = again; document.getElementById('bk').onclick = () => $back.click();
 }
-const mark = (id, ok) => { const p = st(id); if (ok) { p.right++; if (p.s === 'new') p.s = 'learning'; } else { p.wrong++; if (p.s === 'known') p.s = 'learning'; } save(); };
+const mark = (id, ok) => { const p = st(id); p.t = Date.now(); if (ok) { p.right++; if (p.s === 'new') p.s = 'learning'; } else { p.wrong++; if (p.s === 'known') p.s = 'learning'; } save(); };
 const options = (id, pool, n = 4) => shuffle([id, ...shuffle(allIds().filter(x => x !== id)).slice(0, n - 1)]);
 
 /* ---------- practice modes ---------- */
 const RUN = {
-  cards(ids) {
+  cards(ids, next) {
     let i = 0, flipped = false;
     const show = () => {
-      if (i >= ids.length) return finish(`עברת על ${ids.length} מילים.`, () => RUN.cards(order(ids)));
+      if (i >= ids.length) return next ? next() : finish(`עברת על ${ids.length} מילים.`, () => RUN.cards(order(ids)));
       const id = ids[i], x = W[id];
       $app.innerHTML = `${prog(i, ids.length, `${known(ids)} ידועות`)}
       <button class="flash${flipped ? ' on' : ''}" id="flip" aria-expanded="${flipped}">
@@ -403,8 +415,8 @@ const RUN = {
       <div class="row"><button class="btn no" id="no">עוד לא</button><button class="btn ok" id="ok">יודעת</button></div>` : ''}`;
       document.getElementById('flip').onclick = () => { flipped = !flipped; show(); };
       if (flipped) {
-        document.getElementById('ok').onclick = () => { st(id).s = 'known'; save(); i++; flipped = false; show(); };
-        document.getElementById('no').onclick = () => { st(id).s = 'unknown'; save(); i++; flipped = false; show(); };
+        document.getElementById('ok').onclick = () => { st(id).s = 'known'; touch(id); save(); i++; flipped = false; show(); };
+        document.getElementById('no').onclick = () => { st(id).s = 'unknown'; touch(id); save(); i++; flipped = false; show(); };
       }
     };
     show();
@@ -422,11 +434,11 @@ const RUN = {
       else { errs++; mark(sel.dataset.a, false); b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 600); }
     });
   },
-  pron(ids) {
+  pron(ids, next) {
     let i = 0;
     const show = () => {
       stopRec();
-      if (i >= ids.length) return finish('סיימת סבב הגייה.', () => RUN.pron(order(ids)));
+      if (i >= ids.length) return next ? next() : finish('סיימת סבב הגייה.', () => RUN.pron(order(ids)));
       const id = ids[i], x = W[id], tip = PR[id] && PR[id].tip, parts = partsOf(x.say), stress = parts.filter(p => p.s).map(p => p.t);
       $app.innerHTML = `${prog(i, ids.length)}
       <div class="card center">
@@ -470,16 +482,16 @@ const RUN = {
             : why === 'mic' ? 'אין גישה למיקרופון. צריך לאשר אותה בדפדפן.' : 'לא שמעתי כלום. נסי שוב, קרוב יותר למיקרופון.'; }
         });
       };
-      document.getElementById('ok').onclick = () => { i++; show(); };
-      document.getElementById('no').onclick = () => { st(id).s = st(id).s === 'known' ? 'learning' : 'unknown'; save(); i++; show(); };
+      document.getElementById('ok').onclick = () => { touch(id); save(); i++; show(); };
+      document.getElementById('no').onclick = () => { st(id).s = st(id).s === 'known' ? 'learning' : 'unknown'; touch(id); save(); i++; show(); };
     };
     show();
   },
-  say(ids) {
+  say(ids, next) {
     let i = 0;
     const show = () => {
       stopRec();
-      if (i >= ids.length) return finish('סיימת סבב משפטים!', () => RUN.say(order(ids)));
+      if (i >= ids.length) return next ? next() : finish('סיימת סבב משפטים!', () => RUN.say(order(ids)));
       const id = ids[i], x = W[id];
       $app.innerHTML = `${prog(i, ids.length)}
       <div class="card">
@@ -493,7 +505,7 @@ const RUN = {
         <div id="res" aria-live="polite"></div>
         <div class="row" id="cmp" style="justify-content:center" hidden><button class="snd" id="mine">${SPK} ההקלטה שלי</button><button class="snd" id="fix" hidden>${SPK} המשפט המתוקן</button></div>
       </div>
-      <div class="row"><button class="btn" id="nx">למילה הבאה</button></div>`;
+      <div class="row"><button class="btn" id="nx">${next && i === ids.length - 1 ? 'סיום' : 'למילה הבאה'}</button></div>`;
       const mic = document.getElementById('mic'), micl = document.getElementById('micl'), live = document.getElementById('live'), res = document.getElementById('res'), cmp = document.getElementById('cmp'), fixB = document.getElementById('fix');
       let audioUrl = null;
       document.getElementById('mine').onclick = () => { if (audioUrl) new Audio(audioUrl).play(); };
@@ -536,7 +548,7 @@ const RUN = {
             : why === 'mic' ? 'אין גישה למיקרופון. צריך לאשר אותה בדפדפן.' : 'לא שמעתי כלום. נסי שוב, קרוב יותר למיקרופון.'}</div>`; }
         });
       };
-      document.getElementById('nx').onclick = () => { i++; show(); };
+      document.getElementById('nx').onclick = () => { touch(id); save(); i++; show(); };
     };
     show();
   }
@@ -562,6 +574,62 @@ function quiz(ids, prompt, kind) {
     document.getElementById('nx').onclick = () => { i++; show(); };
   };
   show();
+}
+
+
+/* ---------- daily practice (about 10 minutes) ---------- */
+// 8 flashcards, 4 words to pronounce, 1 sentence. No spaced repetition:
+// words that need review come first, then words being learned, then new ones, then known ones;
+// inside each group the word practised longest ago comes first.
+const DAYKEY = 'eng-practice-day';
+let D = {};
+try { D = JSON.parse(localStorage.getItem(DAYKEY) || '{}'); } catch (e) { D = {}; }
+const dayStr = (t = new Date()) => `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`;
+const PLAN = { cards: 8, pron: 4, say: 1 };
+const streak = () => { if (D.last === dayStr()) return D.streak || 1; const y = new Date(); y.setDate(y.getDate() - 1); return D.last === dayStr(y) ? D.streak || 1 : 0; };
+const need = ids => { const g = id => isHard(id) ? 0 : st(id).s === 'learning' ? 1 : st(id).s === 'new' ? 2 : 3;
+  return shuffle(ids).sort((a, b) => g(a) - g(b) || (st(a).t || 0) - (st(b).t || 0) || (st(b).wrong - st(b).right) - (st(a).wrong - st(a).right)); };
+// sentences need a single word; skip long phrases
+const sayable = id => W[id].w.split(/\s+/).length <= 2;
+function dailyPlan() {
+  const all = need(allIds());
+  const cards = all.slice(0, PLAN.cards);
+  const pron = need(pronOnly(allIds())).slice(0, PLAN.pron);
+  const say = (cards.find(id => sayable(id) && !pron.includes(id)) || all.find(sayable));
+  return { cards, pron, say: say ? [say] : [] };
+}
+function todayBtn() {
+  const done = D.last === dayStr(), s = streak();
+  const sun = sv('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
+  const ok = sv('<path d="M5 12l5 5 9-10"/>');
+  const sub = done ? `סיימת להיום${s > 1 ? ` · ${s} ימים ברצף` : ''}. אפשר לעשות עוד סבב.`
+    : `כ־10 דקות: ${PLAN.cards} כרטיסיות, ${PLAN.pron} מילים להגייה ומשפט אחד${s ? ` · ${s} ימים ברצף` : ''}`;
+  return `<button class="today${done ? ' done' : ''}" id="today"><span class="ic">${done ? ok : sun}</span><span class="t"><b>תרגול של היום</b><small>${sub}</small></span>${CHEV}</button>`;
+}
+function daily() {
+  $ttl.textContent = 'תרגול של היום';
+  const p = dailyPlan(), total = p.cards.length + p.pron.length + p.say.length;
+  if (!total) { $app.innerHTML = '<p style="padding:30px 0">אין עדיין מילים לתרגול.</p>'; return; }
+  const parts = [['cards', p.cards, 'כרטיסיות'], ['pron', p.pron, 'הגיית מילה'], ['say', p.say, 'הגיית משפט']].filter(x => x[1].length);
+  let k = 0, off = 0;
+  const step = () => {
+    if (k >= parts.length) return done();
+    const [m, ids, name] = parts[k];
+    DAY = { off, total, label: `חלק ${k + 1}/${parts.length} · ${name}` };
+    $ttl.textContent = `תרגול של היום · ${name}`;
+    off += ids.length; k++;
+    RUN[m](ids, step);
+  };
+  const done = () => {
+    DAY = null; stopRec();
+    const today = dayStr();
+    if (D.last !== today) { D.streak = streak() + 1; D.last = today; }
+    D.count = (D.count || 0) + 1;
+    try { localStorage.setItem(DAYKEY, JSON.stringify(D)); } catch (e) {}
+    $ttl.textContent = 'תרגול של היום';
+    finish(`סיימת את התרגול של היום: ${total} תרגילים.${D.streak > 1 ? `<br>${D.streak} ימים ברצף!` : ''}`, () => go(daily, false));
+  };
+  step();
 }
 
 try { window.speechSynthesis && speechSynthesis.getVoices(); } catch (e) {}
